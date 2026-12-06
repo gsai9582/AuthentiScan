@@ -63,6 +63,10 @@ def run_prediction(face_sequence):
         "confidence": fake_probability if fake_probability > 0.5 else 1 - fake_probability
     }
 
+@app.get("/")
+def root():
+    return {"status": "ok", "service": "AuthentiScan AI API"}
+
 @app.get("/health")
 def health():
     return {"status": "ok", "model_loaded": True}
