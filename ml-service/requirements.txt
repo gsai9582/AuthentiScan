@@ -8,4 +8,4 @@ SQLAlchemy==2.0.52
 mysql-connector-python==26.7.0
 python-dotenv==1.2.3
 opencv-python==4.10.0.84
-psycopg2-binary
+pg8000

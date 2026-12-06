@@ -1,6 +1,7 @@
 import os
+import ssl
 from datetime import datetime
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlparse, urlunparse, parse_qs, urlencode
 from dotenv import load_dotenv
 from sqlalchemy import Column, DateTime, Float, Integer, String, create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -10,6 +11,18 @@ load_dotenv()
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(BASE_DIR)
 DEFAULT_SQLITE_PATH = os.path.join(PROJECT_ROOT, "database", "deepfake.db").replace("\\", "/")
+
+def _normalize_postgres_url(db_url):
+    if not db_url.startswith(("postgres://", "postgresql://")):
+        return db_url, {}
+    parsed = urlparse(db_url)
+    qs = parse_qs(parsed.query)
+    needs_ssl = qs.pop("sslmode", [None])[0] in ("require", "verify-ca", "verify-full")
+    qs.pop("channel_binding", None)
+    clean_query = urlencode(qs, doseq=True)
+    new_url = urlunparse(("postgresql+pg8000", parsed.netloc, parsed.path, parsed.params, clean_query, parsed.fragment))
+    connect_args = {"ssl_context": ssl.create_default_context()} if needs_ssl else {}
+    return new_url, connect_args
 
 def get_database_engine():
     db_url = os.getenv("DATABASE_URL")
@@ -21,9 +34,11 @@ def get_database_engine():
 
     if db_url:
         try:
-            eng = create_engine(db_url)
+            norm_url, connect_args = _normalize_postgres_url(db_url)
+            eng = create_engine(norm_url, connect_args=connect_args, pool_pre_ping=True)
             with eng.connect():
                 pass
+            print("[database] Connected to DATABASE_URL.")
             return eng
         except Exception as e:
             print(f"[database] Note: Could not connect to DATABASE_URL ({e}). Falling back to SQLite.")
