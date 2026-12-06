@@ -1,3 +1,4 @@
+from video_preprocessing import extract_face_sequence
 import numpy as np
 import tensorflow as tf
 from tensorflow.keras import layers, models
@@ -8,7 +9,6 @@ import tempfile
 import os
 from fastapi.middleware.cors import CORSMiddleware
 
-from video_preprocessing import extract_face_sequence
 from database import init_db, get_db, PredictionRecord
 
 
