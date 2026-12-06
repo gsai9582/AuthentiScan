@@ -12,10 +12,17 @@ from video_preprocessing import extract_face_sequence
 from database import init_db, get_db, PredictionRecord
 
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_MODEL_PATH = os.path.join(BASE_DIR, "model", "deepfake_detector_final.weights.h5")
+MODEL_PATH = os.getenv("MODEL_PATH", DEFAULT_MODEL_PATH)
+
+raw_origins = os.getenv("CORS_ORIGINS", "*")
+allowed_origins = [o.strip() for o in raw_origins.split(",") if o.strip()] if raw_origins != "*" else ["*"]
+
 app = FastAPI(title="Deepfake Detection API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -37,7 +44,7 @@ def build_model(input_shape=(20, 224, 224, 3), lstm_units=128, freeze_base=True)
 
 print("Loading model...")
 model = build_model(freeze_base=True)
-model.load_weights("model/deepfake_detector_final.weights.h5")
+model.load_weights(MODEL_PATH)
 print("Model loaded and ready.")
 
 print("Initializing database...")

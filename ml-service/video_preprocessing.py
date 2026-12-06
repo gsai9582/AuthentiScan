@@ -1,9 +1,19 @@
+import os
+import urllib.request
 import cv2
 import numpy as np
 
-FACE_DETECTOR_PATH = "face_detection_yunet_2023mar.onnx"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+FACE_DETECTOR_PATH = os.path.join(BASE_DIR, "face_detection_yunet_2023mar.onnx")
+FACE_DETECTOR_URL = (
+    "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
+)
 NUM_FRAMES = 20
 FRAME_SIZE = 224
+
+if not os.path.exists(FACE_DETECTOR_PATH):
+    print(f"[video_preprocessing] Downloading {FACE_DETECTOR_PATH}...")
+    urllib.request.urlretrieve(FACE_DETECTOR_URL, FACE_DETECTOR_PATH)
 
 # Load the face detector once at import time
 face_detector = cv2.FaceDetectorYN_create(
