@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Download, FileText, FileSpreadsheet, ShieldCheck, ShieldAlert } from "lucide-react";
+import { FileText, FileSpreadsheet, ShieldCheck, ShieldAlert } from "lucide-react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import Sidebar from "../components/Sidebar";
@@ -34,7 +34,7 @@ export default function ExportReport() {
   }, [predictions, tab, dateFrom, dateTo]);
 
   const handleExportCSV = () => {
-    const header = ["ID", "Filename", "Prediction", "Confidence (%)", "Fake Probability (%)", "Analyzed At"];
+    const header = ["ID", "Filename", "Prediction", "Verdict model score (0-100)", "Fake model score (0-100)", "Analyzed At"];
     const rows = filtered.map((r) => [
       r.id,
       `"${(r.filename || "").replace(/"/g, '""')}"`,
@@ -63,7 +63,7 @@ export default function ExportReport() {
 
     autoTable(doc, {
       startY: 32,
-      head: [["ID", "Filename", "Result", "Confidence", "Fake Prob.", "Analyzed At"]],
+      head: [["ID", "Filename", "Result", "Verdict score", "Fake score", "Analyzed At"]],
       body: filtered.map((r) => [
         r.id,
         r.filename,
@@ -171,7 +171,7 @@ export default function ExportReport() {
                 <tr className="text-xs text-slate-500">
                   <th className="pb-3 font-medium">Filename</th>
                   <th className="pb-3 font-medium">Result</th>
-                  <th className="pb-3 font-medium">Confidence</th>
+                  <th className="pb-3 font-medium">Verdict score</th>
                   <th className="pb-3 font-medium">Analyzed At</th>
                 </tr>
               </thead>

@@ -1,34 +1,49 @@
-const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:8000";
+const API_BASE = (import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000").replace(/\/$/, "");
+const HISTORY_KEY = "authentiscan.history-key.v1";
+let sessionKey;
 
-export async function fetchPredictions() {
-  const res = await fetch(`${API_BASE}/predictions`);
-  if (!res.ok) throw new Error("Failed to fetch predictions");
-  return res.json();
-}
-
-export async function fetchHealth() {
-  const res = await fetch(`${API_BASE}/health`);
-  if (!res.ok) throw new Error("Failed to fetch health");
-  return res.json();
-}
-export async function predictVideo(file) {
-  const formData = new FormData();
-  formData.append("file", file);
-
-  const res = await fetch(`${API_BASE}/predict/video`, {
-    method: "POST",
-    body: formData,
-  });
-
-  if (!res.ok) {
-    throw new Error("Failed to analyze video");
+function historyKey() {
+  if (sessionKey) return sessionKey;
+  try {
+    const saved = localStorage.getItem(HISTORY_KEY);
+    if (/^[a-f0-9]{64}$/.test(saved || "")) return (sessionKey = saved);
+  } catch {
+    // Storage can be unavailable in private browser contexts.
   }
-
-  return res.json();
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(32));
+  sessionKey = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  try {
+    localStorage.setItem(HISTORY_KEY, sessionKey);
+  } catch {
+    // History remains available only until the page reloads.
+  }
+  return sessionKey;
 }
 
-export async function fetchPredictionById(id) {
-  const res = await fetch(`${API_BASE}/predictions/${id}`);
-  if (!res.ok) throw new Error("Failed to fetch prediction");
-  return res.json();
+async function api(path, options = {}, includeKey = true) {
+  const headers = new Headers(options.headers);
+  if (includeKey) headers.set("Authorization", `Bearer ${historyKey()}`);
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+    cache: "no-store",
+    signal: options.signal ?? AbortSignal.timeout(120_000),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const detail = typeof data?.detail === "string" ? data.detail : null;
+    throw new Error(detail || `AuthentiScan API returned HTTP ${res.status}.`);
+  }
+  if (data === null) throw new Error("The analysis service returned an unexpected response.");
+  return data;
+}
+
+export const fetchPredictions = () => api("/predictions");
+export const fetchHealth = () => api("/health", {}, false);
+export const fetchPredictionById = (id) => api(`/predictions/${id}`);
+
+export function predictVideo(file) {
+  const form = new FormData();
+  form.append("file", file);
+  return api("/predict/video", { method: "POST", body: form });
 }

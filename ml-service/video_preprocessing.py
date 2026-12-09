@@ -1,87 +1,67 @@
-import os
-import urllib.request
+"""Extract RGB sequences from separate time windows in a single-face clip."""
+from pathlib import Path
+
 import cv2
 import numpy as np
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FACE_DETECTOR_PATH = os.path.join(BASE_DIR, "face_detection_yunet_2023mar.onnx")
-FACE_DETECTOR_URL = (
-    "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
-)
+FACE_DETECTOR_PATH = Path(__file__).resolve().parent / "model/face_detection_yunet_2023mar.onnx"
 NUM_FRAMES = 20
 FRAME_SIZE = 224
+MIN_FACE_FRAMES = 12
+WINDOW_COUNT = 3
 
-if not os.path.exists(FACE_DETECTOR_PATH):
-    print(f"[video_preprocessing] Downloading {FACE_DETECTOR_PATH}...")
-    urllib.request.urlretrieve(FACE_DETECTOR_URL, FACE_DETECTOR_PATH)
 
-# Load the face detector once at import time
-face_detector = cv2.FaceDetectorYN_create(
-    FACE_DETECTOR_PATH,
-    "",
-    (320, 320),  # initial input size, gets resized per-frame below
-    score_threshold=0.6
-)
+def detect_and_crop_face(detector, frame):
+    height, width = frame.shape[:2]
+    detector.setInputSize((width, height))
+    _, faces = detector.detect(frame)
+    if faces is None or not len(faces):
+        return None, False
+    if len(faces) != 1:
+        return None, True
+    x, y, box_width, box_height = faces[0][:4].astype(int)
+    left, top = max(0, x), max(0, y)
+    right, bottom = min(width, x + box_width), min(height, y + box_height)
+    if min(right - left, bottom - top) < 32:
+        return None, False
+    crop = cv2.resize(frame[top:bottom, left:right], (FRAME_SIZE, FRAME_SIZE))
+    return cv2.cvtColor(crop, cv2.COLOR_BGR2RGB), False
 
-def detect_and_crop_face(frame):
-    """
-    frame: raw BGR frame from OpenCV (H, W, 3)
-    Returns: cropped+resized face (224, 224, 3) RGB, or None if no face detected
-    """
-    h, w = frame.shape[:2]
-    face_detector.setInputSize((w, h))
-    _, faces = face_detector.detect(frame)
 
-    if faces is None or len(faces) == 0:
-        return None
-
-    # Take the highest-confidence face (first result, YuNet sorts by confidence)
-    x, y, box_w, box_h = faces[0][:4].astype(int)
-    x, y = max(0, x), max(0, y)
-    face_crop = frame[y:y+box_h, x:x+box_w]
-
-    if face_crop.size == 0:
-        return None
-
-    face_resized = cv2.resize(face_crop, (FRAME_SIZE, FRAME_SIZE))
-    face_rgb = cv2.cvtColor(face_resized, cv2.COLOR_BGR2RGB)
-    return face_rgb
-
-def extract_face_sequence(video_path, num_frames=NUM_FRAMES):
-    """
-    Extracts `num_frames` evenly-spaced frames from the video,
-    detects+crops the face in each, and returns a (num_frames, 224, 224, 3) uint8 array.
-    Raises ValueError if not enough valid faces are found.
-    """
+def extract_face_windows(video_path):
     cap = cv2.VideoCapture(video_path)
-    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-
-    if total_frames <= 0:
+    try:
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        if total < 2 * MIN_FACE_FRAMES:
+            raise ValueError("Video is unreadable or too short. Try a longer clip with one clear face.")
+        detector = cv2.FaceDetectorYN_create(str(FACE_DETECTOR_PATH), "", (320, 320), score_threshold=0.6)
+        windows = min(WINDOW_COUNT, total // MIN_FACE_FRAMES)
+        edges = np.linspace(0, total, windows + 1, dtype=int)
+        sequences = []
+        next_index = 0
+        for start, end in zip(edges[:-1], edges[1:]):
+            indices = np.unique(np.linspace(start, end - 1, NUM_FRAMES, dtype=int))
+            crops = []
+            for frame_index in indices:
+                while next_index < frame_index:
+                    if not cap.grab():
+                        raise ValueError("Video decoding ended before enough frames could be read.")
+                    next_index += 1
+                ok, frame = cap.read()
+                next_index += 1
+                if not ok:
+                    raise ValueError("Video decoding ended before enough frames could be read.")
+                face, multiple = detect_and_crop_face(detector, frame)
+                if multiple:
+                    raise ValueError("Multiple faces were detected. Try a clip with one visible face.")
+                if face is not None:
+                    crops.append(face)
+            if len(crops) < MIN_FACE_FRAMES:
+                raise ValueError(
+                    f"Only {len(crops)} usable face frames in one segment. Try a clearer clip with one visible face."
+                )
+            grid = np.linspace(0, len(crops) - 1, NUM_FRAMES).round().astype(int)
+            sequences.append(np.stack([crops[i] for i in grid]))
+        return sequences
+    finally:
         cap.release()
-        raise ValueError("Could not read video or video has no frames.")
-
-    frame_indices = np.linspace(0, total_frames - 1, num_frames).astype(int)
-    collected_faces = []
-
-    for idx in frame_indices:
-        cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
-        ret, frame = cap.read()
-        if not ret:
-            continue
-        face = detect_and_crop_face(frame)
-        if face is not None:
-            collected_faces.append(face)
-
-    cap.release()
-
-    if len(collected_faces) == 0:
-        raise ValueError("No faces detected in video.")
-
-    # If we got fewer than num_frames valid faces, pad by repeating the last one
-    while len(collected_faces) < num_frames:
-        collected_faces.append(collected_faces[-1])
-
-    # If somehow more (shouldn't happen given loop), trim
-    collected_faces = collected_faces[:num_frames]
-
-    return np.array(collected_faces, dtype=np.uint8)

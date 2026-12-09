@@ -1,40 +1,22 @@
-﻿# AuthentiScan - Start All Microservices & Frontend
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-
-Write-Host "=========================================" -ForegroundColor Cyan
-Write-Host "       Starting AuthentiScan Services    " -ForegroundColor Cyan
-Write-Host "=========================================" -ForegroundColor Cyan
-
-# 1. Start ML Inference Service (Port 8001)
-Write-Host "Starting ML Inference Service on http://127.0.0.1:8001..." -ForegroundColor Green
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$ScriptDir\ml-inference-service'; Write-Host '--- ML Inference Service (Port 8001) ---' -ForegroundColor Green; python -m uvicorn main:app --host 127.0.0.1 --port 8001"
-
-Start-Sleep -Seconds 2
-
-# 2. Start History Service (Port 8002)
-Write-Host "Starting History Service on http://127.0.0.1:8002..." -ForegroundColor Green
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$ScriptDir\history-service'; Write-Host '--- History Service (Port 8002) ---' -ForegroundColor Green; python -m uvicorn main:app --host 127.0.0.1 --port 8002"
-
-Start-Sleep -Seconds 2
-
-# 3. Start API Gateway (Port 8000)
-Write-Host "Starting API Gateway on http://127.0.0.1:8000..." -ForegroundColor Green
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$ScriptDir\api-gateway'; Write-Host '--- API Gateway (Port 8000) ---' -ForegroundColor Green; python -m uvicorn main:app --host 127.0.0.1 --port 8000"
-
-Start-Sleep -Seconds 2
-
-# 4. Start Frontend (Port 5173)
-Write-Host "Starting Frontend on http://localhost:5173..." -ForegroundColor Green
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$ScriptDir\frontend'; Write-Host '--- Frontend Dev Server (Port 5173) ---' -ForegroundColor Green; npm run dev -- --host 127.0.0.1 --port 5173"
-
-Start-Sleep -Seconds 3
-
-Write-Host "=========================================" -ForegroundColor Cyan
-Write-Host " All services started!" -ForegroundColor Cyan
-Write-Host " Frontend:    http://localhost:5173" -ForegroundColor Yellow
-Write-Host " API Gateway: http://127.0.0.1:8000" -ForegroundColor Yellow
-Write-Host " ML Service:  http://127.0.0.1:8001" -ForegroundColor Yellow
-Write-Host " History API: http://127.0.0.1:8002" -ForegroundColor Yellow
-Write-Host "=========================================" -ForegroundColor Cyan
-
-Start-Process "http://localhost:5173"
+# Run from any directory after installing the README prerequisites.
+$ErrorActionPreference = "Stop"
+$Root = $PSScriptRoot
+$Python = Join-Path $Root 'ml-service\.venv\Scripts\python.exe'
+if (-not (Test-Path $Python)) { throw "Create ml-service/.venv and install requirements.txt first (see README)." }
+if (-not (Test-Path (Join-Path $Root 'frontend\node_modules'))) { throw "Run npm ci in frontend first." }
+$Api = Start-Process -PassThru -FilePath $Python -WorkingDirectory (Join-Path $Root 'ml-service') -ArgumentList '-m uvicorn main:app --host 127.0.0.1 --port 8000'
+try {
+    $ready = $false
+    for ($attempt = 0; $attempt -lt 30; $attempt++) {
+        if ($Api.HasExited) { throw "AuthentiScan API exited before startup completed." }
+        try {
+            $health = Invoke-RestMethod -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 2
+            if ($health.status -eq 'ok') { $ready = $true; break }
+        } catch { Start-Sleep -Seconds 1 }
+    }
+    if (-not $ready) { throw "AuthentiScan API did not become healthy." }
+    Push-Location (Join-Path $Root 'frontend')
+    try { npm run dev -- --host 127.0.0.1 --port 5173 --strictPort } finally { Pop-Location }
+} finally {
+    if (-not $Api.HasExited) { Stop-Process -Id $Api.Id }
+}
