@@ -1,30 +1,10 @@
 import { Video, ShieldCheck, Zap, Users } from "lucide-react";
 
 const stats = [
-  {
-    icon: Video,
-    value: "1,248+",
-    label: "Videos Analyzed",
-    sub: "Across all users",
-  },
-  {
-    icon: ShieldCheck,
-    value: "90.5%",
-    label: "Detection Accuracy",
-    sub: "Validated performance",
-  },
-  {
-    icon: Zap,
-    value: "20 sec",
-    label: "Average Analysis Time",
-    sub: "Per video",
-  },
-  {
-    icon: Users,
-    value: "500+",
-    label: "Trusted Users",
-    sub: "And growing",
-  },
+  { icon: Video, value: "50 MB", label: "Upload limit", sub: "Per video" },
+  { icon: ShieldCheck, value: "2-3", label: "Video segments", sub: "Checked for agreement" },
+  { icon: Zap, value: "20", label: "Frames per sequence", sub: "Analyzed by the model" },
+  { icon: Users, value: "1", label: "Visible face", sub: "Use a single-person clip" },
 ];
 
 export default function StatsBar() {

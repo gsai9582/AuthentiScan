@@ -26,7 +26,7 @@ const faqs = [
   },
   {
     q: "How accurate is the system?",
-    a: "The model reached about 90.5% validation accuracy on a curated benchmark combining FaceForensics++, DFDC, and Celeb-DF. Real-world footage (like a phone or webcam video) can behave differently from these lab-quality datasets, so accuracy on arbitrary uploads may vary.",
+    a: "Accuracy on phone recordings has yet to be established. Genuine videos can receive high fake scores. Treat a flag as a reason for further review.",
   },
   {
     q: "What types of videos can be analyzed?",
@@ -38,7 +38,7 @@ const faqs = [
   },
   {
     q: "What happens to my uploaded video?",
-    a: "The video is sent to the analysis service for prediction, and the result (filename, verdict, and confidence score) is saved to your prediction history so you can review it later.",
+    a: "The service removes the temporary video after analysis. A REAL or FAKE decision saves the filename, scores and verdict to your browser history. An inconclusive result creates no record.",
   },
 ];
 

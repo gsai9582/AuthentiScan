@@ -1,497 +1,109 @@
-# Deepfake Detection System
+# AuthentiScan
 
-A full-stack deepfake detection application that analyzes video files and NumPy face sequences using a hybrid **MobileNetV2 + LSTM** deep learning model. The system provides real-time predictions, confidence scores, and prediction history through REST APIs.
+AuthentiScan checks a video for signs of face manipulation. OpenCV samples up to 20 frames per segment and crops a face with YuNet. A MobileNetV2 + LSTM model analyzes the resulting sequence. The React dashboard shows the model’s score, browser-scoped history, and PDF reports.
 
----
+**A model result is not proof of authenticity.** If the app finds fewer than 12 usable face frames in any segment, it reports **Inconclusive** and does not create a prediction record. Clips with multiple people, heavy compression, occlusions, or manipulations outside faces may give unreliable results.
 
-## 🏗️ Project Architecture
+## Quick start
 
-The project is organized into multiple services:
+Use Python 3.11 or 3.12 and Node.js 22.12+ (or Node 24 LTS).
 
-* **Frontend** — React + Vite + Tailwind CSS
-* **API Gateway** — FastAPI gateway that handles frontend requests
-* **History Service** — FastAPI service responsible for prediction history and database operations
-* **ML Inference Service** — FastAPI service for loading the trained deepfake detection model and performing inference
-* **ML Service** — ML processing, video preprocessing, model utilities, and database integration
-* **Database** — MySQL schema, sample data, and useful SQL queries
-
-### High-Level Architecture
-
-```text
-                    ┌─────────────────────┐
-                    │      Frontend       │
-                    │ React + Vite +      │
-                    │ Tailwind CSS        │
-                    └──────────┬──────────┘
-                               │
-                               ▼
-                    ┌─────────────────────┐
-                    │    API Gateway      │
-                    │      FastAPI        │
-                    │      Port 8000      │
-                    └───────┬─────┬───────┘
-                            │     │
-                 ┌──────────┘     └──────────┐
-                 ▼                           ▼
-       ┌──────────────────┐       ┌──────────────────┐
-       │   ML Service     │       │ History Service  │
-       │    FastAPI       │       │    FastAPI       │
-       │    Port 8001     │       │    Port 8002     │
-       └────────┬─────────┘       └────────┬─────────┘
-                │                          │
-                ▼                          ▼
-       ┌──────────────────┐       ┌──────────────────┐
-       │ MobileNetV2 +    │       │     Database     │
-       │      LSTM        │       │      MySQL       │
-       └──────────────────┘       └──────────────────┘
-```
-
----
-
-## 📁 Folder Structure
-
-```text
-deepfake-project/
-│
-├── api-gateway/
-│   ├── main.py
-│   └── requirements.txt
-│
-├── frontend/
-│   ├── src/
-│   ├── public/
-│   ├── package.json
-│   └── vite.config.js
-│
-├── history-service/
-│   ├── main.py
-│   ├── database.py
-│   ├── requirements.txt
-│   ├── .env.example
-│   └── test_microservices.py
-│
-├── ml-inference-service/
-│   ├── main.py
-│   ├── video_preprocessing.py
-│   └── requirements.txt
-│
-├── ml-service/
-│   ├── main.py
-│   ├── database.py
-│   ├── load_model.py
-│   ├── video_preprocessing.py
-│   ├── requirements.txt
-│   └── .env.example
-│
-├── database/
-│   ├── schema.sql
-│   ├── data.sql
-│   └── queries.sql
-│
-├── .gitignore
-└── README.md
-```
-
----
-
-## 🧠 Deepfake Detection Model
-
-The system uses a hybrid deep learning architecture combining **MobileNetV2** for spatial feature extraction and **LSTM** for temporal sequence analysis.
-
-### Model Architecture
-
-```text
-Input Face Sequence
-        │
-        ▼
-   MobileNetV2
-        │
-        ▼
-  TimeDistributed
-        │
-        ▼
-      LSTM
-        │
-        ▼
-     Dropout
-        │
-        ▼
-   Dense Layer
-        │
-        ▼
-   Sigmoid Output
-        │
-        ▼
-    REAL / FAKE
-```
-
-### Input
-
-The model processes a sequence of:
-
-```text
-20 frames × 224 × 224 × 3
-```
-
-Each video is converted into a sequence of face frames before being passed to the model.
-
-### Output
-
-The model produces:
-
-* **Fake probability**
-* **Prediction** — `REAL` or `FAKE`
-* **Confidence score**
-
-Example:
-
-```json
-{
-  "fake_probability": 0.9616,
-  "prediction": "FAKE",
-  "confidence": 0.9616
-}
-```
-
----
-
-## 🛠️ Technologies Used
-
-### Frontend
-
-* React
-* Vite
-* Tailwind CSS
-* Axios
-* React Router
-* Recharts
-* jsPDF
-
-### Backend
-
-* Python
-* FastAPI
-* Uvicorn
-* Requests
-* SQLAlchemy
-* MySQL Connector
-* python-dotenv
-
-### Machine Learning
-
-* TensorFlow
-* Keras
-* MobileNetV2
-* LSTM
-* NumPy
-* OpenCV
-
-### Database
-
-* MySQL
-
----
-
-## 🗄️ Database Setup
-
-Create the database and required tables using:
-
-```text
-database/schema.sql
-```
-
-Optional demo records are available in:
-
-```text
-database/data.sql
-```
-
-Useful SQL queries are available in:
-
-```text
-database/queries.sql
-```
-
----
-
-## 🔐 Environment Variables
-
-Real `.env` files are intentionally excluded from Git.
-
-Create:
-
-```text
-history-service/.env
-ml-service/.env
-```
-
-using the corresponding `.env.example` files.
-
-Example:
-
-```env
-DB_PASSWORD=your_mysql_password
-```
-
-Never commit:
-
-* Database passwords
-* API keys
-* Access tokens
-* Other credentials
-
----
-
-# ⚙️ Installation
-
-## 1. API Gateway
+On Windows, use a short checkout path such as `C:\src\AuthentiScan`. TensorFlow includes deeply nested headers, and its installation can exceed the Windows path limit. From the repository root:
 
 ```powershell
-cd api-gateway
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+py -3.11 -m venv ml-service/.venv
+ml-service/.venv/Scripts/python.exe -m pip install -r ml-service/requirements.txt
+ml-service/.venv/Scripts/python.exe ml-service/setup_detector.py
+npm --prefix frontend ci
+./run_all.ps1
 ```
 
----
+On macOS or Linux, run the backend and frontend in separate terminals from the repo root:
 
-## 2. History Service
-
-```powershell
-cd history-service
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+```bash
+python3 -m venv ml-service/.venv
+ml-service/.venv/bin/python -m pip install -r ml-service/requirements.txt
+ml-service/.venv/bin/python ml-service/setup_detector.py
+ml-service/.venv/bin/python -m uvicorn --app-dir ml-service main:app --host 127.0.0.1 --port 8000
 ```
 
----
-
-## 3. ML Service
-
-```powershell
-cd ml-service
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
----
+Open http://127.0.0.1:5173. API docs: http://127.0.0.1:8000/docs. The first analysis loads the model. Setup installs a checksum-verified copy of OpenCV's face detector. The service runs inference locally.
 
-## 4. ML Inference Service
+## One API, one history writer
 
-```powershell
-cd ml-inference-service
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+`frontend` calls `ml-service` directly. The API performs inference and writes exactly one history row per successful request. The `api-gateway`, `history-service`, and `ml-inference-service` directories are legacy prototypes retained for reference; do not run or expose them alongside the supported API.
+
+- Set `VITE_API_BASE` to the URL of the API when building a hosted frontend. See [frontend/.env.example](frontend/.env.example).
+- Set `CORS_ORIGINS` on the backend to the exact frontend origin(s), comma-separated. Use HTTPS for publicly hosted frontends and APIs.
+- SQLite is the local default. For hosting, set `DATABASE_URL` to a persistent database. A configured database failure stops startup rather than writing to another database. The existing `ml-service/Dockerfile` runs this API on port 7860 by default.
+- Start one API instance for the first migration of an existing database. Startup adds the history owner column without deleting old rows. Old rows have no owner and are deliberately not exposed via the upgraded API. Back up the database before deployment.
+- Set a request-body limit (slightly above 50 MB to allow multipart overhead) and rate limits at the hosting proxy before opening uploads to the public.
+
+## Data and API
+
+The browser creates a random history key and stores it locally. The API stores only its hash, and returns or deletes only predictions for that key. History isn’t an account: it doesn’t sync to other devices, and clearing browser data loses access. Temporary video files are removed after analysis. Successful records retain filename, score, label, and timestamp. Do not upload sensitive footage to a shared demo. Add accounts, expiry, and a retention policy if using this beyond a demo.
+
+- `GET /health`: check the API. `model_loaded` is false before the first inference.
+- `POST /predict/video`: supported video formats up to 50 MB; may return `INCONCLUSIVE` and a reason.
+- `POST /predict/npy`: a numeric NumPy array of shape `(20, 224, 224, 3)` containing RGB pixels from 0 to 255.
+- `GET /predictions`: up to 500 records for the browser key.
+- `GET /predictions/{id}`, `DELETE /predictions/{id}`: read or delete one owned record.
+
+Prediction and history calls require the browser's bearer key. The frontend supplies it automatically.
+
+## Model notes
+
+The existing project reports **90.53% validation accuracy**. This checkout contains trained weights but not the original evaluation split or training notebook, so treat that number as a historical validation result, not an accuracy claim for new videos. Before publishing a benchmark, document the split (keep sources or identities out of both train and test), threshold, confusion matrix, ROC-AUC, and results on a separate dataset. The UI's confidence is a model score, not a calibrated probability.
+
+YuNet comes from the [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) and is distributed under its [MIT license](ml-service/model/YuNet-LICENSE.txt). SHA-256 for the pinned detector: `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4`.
+
+## Checks
+
+```bash
+python -m pip install pytest httpx
+python -m pytest ml-service/tests
+npm --prefix frontend run lint
+npm --prefix frontend run build
 ```
 
----
+The API tests use an isolated temporary database. The regression tests stub inference where they check API behavior; they do not establish model accuracy.
 
-## 5. Frontend
+## Reliability branch: abstain rather than guess
 
-```powershell
-cd frontend
-npm install
+The same weights now score two or three chronological windows. A clip must have one visible face and enough usable frames in **every** window. The provisional policy returns REAL only if all fake scores are at most 0.20, and FAKE only if all are at least 0.95. Everything else returns INCONCLUSIVE and is not written to history. Raw scores are *not* probabilities that an uploader can rely on. The `.npy` endpoint applies the same score boundaries to its one supplied sequence but cannot evaluate face quality or agreement across time.
+
+This change does not retrain the detector. It trades some coverage for fewer unsupported claims. Before choosing production cutoffs, confirm class encoding (whether higher raw scores really represent FAKE), verify the training crop and normalization, and use a labeled calibration split. Then report performance on a separate, untouched test split: unedited phone clips, compressed/reposted clips, and known face-manipulated clips from different people and sources. Keep all versions of the same source clip in the same split.
+
+Use a CSV with columns `path,label`, with relative paths and labels REAL or FAKE:
+
+```bash
+python scripts/evaluate_videos.py path/to/manifest.csv --output results.csv
 ```
 
----
+The evaluator runs the same video pipeline locally and reports false fake flags, deepfake detection rate, coverage, and per-window scores. Inspect all metrics together: a system that abstains on every clip has zero false flags but detects no deepfakes.
 
-# ▶️ Running the Application
+## Offline fine-tuning experiment
 
-Start each service in a **separate terminal**.
+The optional `scripts/fine_tune_video.py` fine-tunes the temporal classifier while freezing
+MobileNetV2. It uses the app's video preprocessing, explicitly maps REAL to 0 and FAKE to 1,
+rejects source groups or annotated donor IDs shared across splits, selects an epoch on a
+calibration split, and reports the original and fine-tuned checkpoints on the untouched test
+split. It does not replace service weights or contact a deployment.
 
-## Terminal 1 — ML Service
+Provide a CSV with `path,label,group,split` and an optional `donor` column. Paths are relative
+to the CSV; splits are `train`, `calibration`, and `test`. Use the same group for the original
+recording and every manipulated, cropped, or compressed derivative. Repeated identities in
+different source recordings also need to be grouped for stricter identity-held-out testing.
 
-```powershell
-cd C:\deepfake-project\ml-service
-.\.venv\Scripts\Activate.ps1
-python -m uvicorn main:app --host 127.0.0.1 --port 8001
+```bash
+python scripts/fine_tune_video.py path/to/grouped_manifest.csv --output-dir ./local-pilot
 ```
 
-ML Service:
-
-```text
-http://127.0.0.1:8001
-```
-
-Health check:
-
-```text
-http://127.0.0.1:8001/health
-```
-
----
-
-## Terminal 2 — History Service
-
-```powershell
-cd C:\deepfake-project\history-service
-.\.venv\Scripts\Activate.ps1
-python -m uvicorn main:app --host 127.0.0.1 --port 8002
-```
-
-History Service:
-
-```text
-http://127.0.0.1:8002
-```
-
----
-
-## Terminal 3 — API Gateway
-
-```powershell
-cd C:\deepfake-project\api-gateway
-.\.venv\Scripts\Activate.ps1
-python -m uvicorn main:app --host 127.0.0.1 --port 8000
-```
-
-API Gateway:
-
-```text
-http://127.0.0.1:8000
-```
-
----
-
-## Terminal 4 — Frontend
-
-```powershell
-cd C:\deepfake-project\frontend
-npm run dev
-```
-
-The Vite development server normally runs at:
-
-```text
-http://localhost:5173
-```
-
----
-
-# 🔌 API Endpoints
-
-## API Gateway
-
-| Method | Endpoint                       | Description                 |
-| ------ | ------------------------------ | --------------------------- |
-| GET    | `/health`                      | Check gateway health        |
-| POST   | `/predict/npy`                 | Analyze NumPy face sequence |
-| POST   | `/predict/video`               | Analyze uploaded video      |
-| GET    | `/predictions`                 | Get prediction history      |
-| GET    | `/predictions/{prediction_id}` | Get a specific prediction   |
-| DELETE | `/predictions/{prediction_id}` | Delete a prediction         |
-
----
-
-## History Service
-
-| Method | Endpoint                       | Description               |
-| ------ | ------------------------------ | ------------------------- |
-| GET    | `/health`                      | Check service health      |
-| POST   | `/predict/npy`                 | Store NumPy prediction    |
-| POST   | `/predict/video`               | Store video prediction    |
-| GET    | `/predictions`                 | Get prediction history    |
-| GET    | `/predictions/{prediction_id}` | Get a specific prediction |
-| DELETE | `/predictions/{prediction_id}` | Delete a prediction       |
-
----
-
-# 🧪 Testing
-
-The ML service has been tested locally using both NumPy samples and video files.
-
-### NumPy Test
-
-Example successful results:
-
-```text
-REAL sample:
-fake_probability = 0.0086777
-prediction       = REAL
-confidence       = 0.9913223
-```
-
-```text
-FAKE sample:
-fake_probability = 0.9616303
-prediction       = FAKE
-confidence       = 0.9616303
-```
-
-### Video Test
-
-Example successful video prediction:
-
-```text
-Status code: 200
-
-fake_probability = 0.6416897
-prediction       = FAKE
-confidence       = 0.6416897
-```
-
-### Prediction History
-
-Prediction history is successfully returned through:
-
-```text
-GET /predictions
-```
-
-The history contains:
-
-* Prediction ID
-* Filename
-* Fake probability
-* Prediction
-* Confidence
-* Timestamp
-
----
-
-# 🔒 Security
-
-The following files and directories are intentionally excluded from Git:
-
-```text
-.env
-.venv/
-node_modules/
-trained model files
-large media files
-local datasets
-generated NumPy samples
-__pycache__/
-```
-
-Never commit passwords, API keys, tokens, or other credentials.
-
----
-
-# 🤝 Contributing
-
-1. Clone the repository.
-2. Create a new branch.
-3. Make your changes.
-4. Test the affected service.
-5. Commit your changes.
-6. Push your branch.
-7. Create a Pull Request.
-
-Example:
-
-```powershell
-git checkout -b feature/my-feature
-git add .
-git commit -m "Add my feature"
-git push -u origin feature/my-feature
-```
-
----
-
-# 👥 Contributors
-
-* **Priyanka Reddy**
-* **Gowtham Sai Garnepudi**
+Treat the candidate checkpoint as experimental unless it improves performance on a sufficiently
+large and diverse untouched test set. Scores are not calibrated percentages. Review false-fake
+flags and detection rate together with how many clips cleared the quality checks.
