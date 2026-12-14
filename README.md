@@ -1,8 +1,8 @@
 # AuthentiScan
 
-AuthentiScan checks a video for signs of face manipulation. OpenCV samples up to 20 frames per segment and crops a face with YuNet. A MobileNetV2 + LSTM model analyzes the resulting sequence. The React dashboard shows the model’s score, browser-scoped history, and PDF reports.
+AuthentiScan checks a video for signs of face manipulation. YuNet locates faces in 20 evenly spaced frames. The MobileNetV2 + LSTM classifier produces one prediction for the clip. The dashboard shows the verdict, model confidence, browser-scoped history and reports.
 
-**A model result is not proof of authenticity.** If the app finds fewer than 12 usable face frames in any segment, it reports **Inconclusive** and does not create a prediction record. Clips with multiple people, heavy compression, occlusions, or manipulations outside faces may give unreliable results.
+The service uses the highest-scoring detected face at each sampled position and fills missing positions from the nearest successful detection. A video with no usable face receives an explanation and creates no history entry.
 
 ## Quick start
 
@@ -73,11 +73,11 @@ npm --prefix frontend run build
 
 The API tests use an isolated temporary database. The regression tests stub inference where they check API behavior; they do not establish model accuracy.
 
-## Reliability branch: abstain rather than guess
+## Video classification
 
-The same weights now score two or three chronological windows. A clip must have one visible face and enough usable frames in **every** window. The provisional policy returns REAL only if all fake scores are at most 0.20, and FAKE only if all are at least 0.95. Everything else returns INCONCLUSIVE and is not written to history. Raw scores are *not* probabilities that an uploader can rely on. The `.npy` endpoint applies the same score boundaries to its one supplied sequence but cannot evaluate face quality or agreement across time.
+The classifier returns FAKE for a sigmoid score above 0.5 and REAL otherwise. Confidence is 100 times the larger of the score and its complement. It is an uncalibrated model score. The NumPy endpoint uses the same rule.
 
-This change does not retrain the detector. It trades some coverage for fewer unsupported claims. Before choosing production cutoffs, verify the original face crops, channel order and frame sampling, and use a labeled calibration split. Then report performance on a separate, untouched test split: unedited phone clips, compressed/reposted clips, and known face-manipulated clips from different people and sources. Keep all versions of the same source clip in the same split.
+The historical evaluation and fine-tuning reports describe earlier experiments. Measure generalization on held-out original recordings and their manipulated counterparts before making accuracy claims.
 
 Use a CSV with columns `path,label`, with relative paths and labels REAL or FAKE:
 

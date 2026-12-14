@@ -44,8 +44,8 @@ const resultCards = [
   },
   {
     icon: Gauge,
-    label: "INCONCLUSIVE",
-    desc: "Too few usable frames or insufficient agreement across segments.",
+    label: "Confidence",
+    desc: "The model score for the displayed prediction, shown as a percentage.",
     color: "amber",
   },
 ];
@@ -165,10 +165,9 @@ export default function About() {
           <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-2">
             <div>
               <p className="text-xs font-medium tracking-wide text-blue-400">PREDICTION</p>
-              <h3 className="mt-2 text-2xl font-bold">How segments contribute to a verdict</h3>
+              <h3 className="mt-2 text-2xl font-bold">How the model predicts a verdict</h3>
               <p className="mt-3 text-slate-400">
-                Each segment receives a model score. A REAL or FAKE verdict requires
-                agreement across all segments.
+                The model scores one sequence of 20 face crops. A fake score above 0.5 gives FAKE. All other valid scores give REAL.
               </p>
             </div>
             <div className="flex h-32 items-center justify-center rounded-2xl border border-blue-400/20 bg-blue-400/5">

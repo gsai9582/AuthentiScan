@@ -2,7 +2,7 @@ import { Video, ShieldCheck, Zap, Users } from "lucide-react";
 
 const stats = [
   { icon: Video, value: "50 MB", label: "Upload limit", sub: "Per video" },
-  { icon: ShieldCheck, value: "2-3", label: "Video segments", sub: "Checked for agreement" },
+  { icon: ShieldCheck, value: "REAL / FAKE", label: "Prediction", sub: "With model confidence" },
   { icon: Zap, value: "20", label: "Frames per sequence", sub: "Analyzed by the model" },
   { icon: Users, value: "1", label: "Visible face", sub: "Use a single-person clip" },
 ];

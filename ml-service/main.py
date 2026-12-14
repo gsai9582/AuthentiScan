@@ -15,8 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from database import PredictionRecord, get_db, init_db
-from decision_policy import DEFAULT_FAKE_MIN, DEFAULT_REAL_MAX, decide, validate_thresholds
-from video_preprocessing import extract_face_windows
+from video_preprocessing import extract_face_sequence
 
 load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent
@@ -24,9 +23,7 @@ MODEL_PATH = Path(os.getenv("MODEL_PATH") or BASE_DIR / "model/deepfake_detector
 if not MODEL_PATH.is_absolute():
     MODEL_PATH = BASE_DIR / MODEL_PATH
 INPUT_SHAPE = (20, 224, 224, 3)
-REAL_MAX_SCORE = float(os.getenv("REAL_MAX_SCORE") or DEFAULT_REAL_MAX)
-FAKE_MIN_SCORE = float(os.getenv("FAKE_MIN_SCORE") or DEFAULT_FAKE_MIN)
-validate_thresholds(REAL_MAX_SCORE, FAKE_MIN_SCORE)
+FAKE_THRESHOLD = 0.5
 VIDEO_SUFFIXES = {".mp4", ".mov", ".webm", ".avi", ".mkv", ".m4v"}
 MAX_VIDEO_BYTES = 50 * 1024 * 1024
 MAX_ARRAY_BYTES = 13 * 1024 * 1024
@@ -83,14 +80,17 @@ def score_window(frames):
     return probability
 
 
-def classify_scores(scores):
-    return decide(scores, real_max=REAL_MAX_SCORE, fake_min=FAKE_MIN_SCORE)
+def classify_score(score):
+    return {
+        "prediction": "FAKE" if score > FAKE_THRESHOLD else "REAL",
+        "confidence": max(score, 1 - score),
+        "fake_probability": score,
+    }
 
 
 def analyze_video_file(path):
-    windows = extract_face_windows(path)
-    scores = [score_window(window) for window in windows]
-    return classify_scores(scores), scores
+    score = score_window(extract_face_sequence(path))
+    return classify_score(score), [score]
 
 
 def validate_upload(file, max_bytes, suffixes):
@@ -138,7 +138,7 @@ def predict_npy(file: UploadFile = File(...), owner: str = Depends(owner_key), d
             raise ValueError("Expected a NumPy .npy file.")
         file.file.seek(0)
         frames = np.load(file.file, allow_pickle=False)
-        result = classify_scores([score_window(frames)])
+        result = classify_score(score_window(frames))
     except (ValueError, EOFError) as exc:
         raise HTTPException(422, "Invalid face sequence. Use a numeric (20, 224, 224, 3) array with pixels from 0 to 255.") from exc
     if result["prediction"] == "INCONCLUSIVE":

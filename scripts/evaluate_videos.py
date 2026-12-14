@@ -37,7 +37,7 @@ def main():
         parser.error("Include at least one labeled REAL and one FAKE video.")
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ml-service"))
     os.environ["DATABASE_URL"] = "sqlite://"
-    from main import FAKE_MIN_SCORE, REAL_MAX_SCORE, analyze_video_file
+    from main import FAKE_THRESHOLD, analyze_video_file
 
     from fine_tune_video import metrics
 
@@ -71,7 +71,7 @@ def main():
     decisive = sum(r["prediction"] != "INCONCLUSIVE" for r in results)
     print(json.dumps({
         "sample_count": len(results),
-        "thresholds": {"real_max": REAL_MAX_SCORE, "fake_min": FAKE_MIN_SCORE},
+        "fake_threshold": FAKE_THRESHOLD,
         "counts": counts,
         "scored_clips": ranking["scored"],
         "quality_abstentions": ranking["quality_abstentions"],

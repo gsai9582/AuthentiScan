@@ -40,7 +40,7 @@ export default function Hero() {
 
           <p className="mt-6 max-w-md text-slate-400">
             Upload a video with one visible face to check for signs of manipulation.
-            If the sampled frames provide too little evidence or disagree, the result is inconclusive.
+            See the model’s REAL or FAKE prediction and confidence percentage.
           </p>
 
           {/* Buttons */}

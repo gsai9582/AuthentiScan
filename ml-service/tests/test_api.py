@@ -35,7 +35,7 @@ def auth(character):
 
 def test_prediction_is_saved_once_and_scoped_to_its_browser(service, monkeypatch):
     main, client, path = service
-    monkeypatch.setattr(main, "extract_face_windows", lambda _: [None, None, None])
+    monkeypatch.setattr(main, "extract_face_sequence", lambda _: None)
     monkeypatch.setattr(main, "score_window", lambda _: .1)
     owner = auth("a")
     other = auth("b")
@@ -60,7 +60,7 @@ def test_inconclusive_is_not_saved(service, monkeypatch):
     main, client, _ = service
     def insufficient(_):
         raise ValueError("Not enough usable face frames.")
-    monkeypatch.setattr(main, "extract_face_windows", insufficient)
+    monkeypatch.setattr(main, "extract_face_sequence", insufficient)
     response = client.post("/predict/video", headers=auth("a"), files={"file": ("video.mp4", b"stub")})
     assert response.json() == {"prediction": "INCONCLUSIVE", "reason": "Not enough usable face frames."}
     assert client.get("/predictions", headers=auth("a")).json() == []
@@ -74,15 +74,15 @@ def test_checks_file_type_and_history_key(service):
 
 
 
-def test_conflicting_video_windows_do_not_enter_history(service, monkeypatch):
+@pytest.mark.parametrize(("score", "label"), [(.49, "REAL"), (.5, "REAL"), (.51, "FAKE")])
+def test_binary_video_decision(service, monkeypatch, score, label):
     main, client, _ = service
-    monkeypatch.setattr(main, "extract_face_windows", lambda _: [None, None, None])
-    scores = iter([.12, .98, .97])
-    monkeypatch.setattr(main, "score_window", lambda _: next(scores))
+    monkeypatch.setattr(main, "extract_face_sequence", lambda _: None)
+    monkeypatch.setattr(main, "score_window", lambda _: score)
     response = client.post("/predict/video", headers=auth("a"), files={"file": ("video.mp4", b"stub")})
-    assert response.json()["prediction"] == "INCONCLUSIVE"
-    assert response.json()["segments_checked"] == 3
-    assert client.get("/predictions", headers=auth("a")).json() == []
+    assert response.json()["prediction"] == label
+    assert response.json()["confidence"] == max(score, 1 - score)
+    assert len(client.get("/predictions", headers=auth("a")).json()) == 1
 
 
 def test_video_size_limit(service, monkeypatch):
@@ -107,4 +107,4 @@ def test_score_window_matches_kaggle_validation_input(service, monkeypatch):
 
     monkeypatch.setattr(main, "load_model", lambda: capture)
     score = main.score_window(frames)
-    assert main.classify_scores([score, score])["prediction"] == "FAKE"
+    assert main.classify_score(score)["prediction"] == "FAKE"

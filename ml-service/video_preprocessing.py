@@ -28,6 +28,38 @@ def detect_and_crop_face(detector, frame):
     return cv2.cvtColor(crop, cv2.COLOR_BGR2RGB), False
 
 
+def extract_face_sequence(video_path):
+    """Sample one sequence for the paper's clip-level classifier."""
+    cap = cv2.VideoCapture(video_path)
+    try:
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        if total < 1:
+            raise ValueError("The video has no readable frames.")
+        indices = np.linspace(0, total - 1, NUM_FRAMES, dtype=int)
+        detector = cv2.FaceDetectorYN_create(str(FACE_DETECTOR_PATH), "", (320, 320), score_threshold=0.5)
+        crops = {}
+        for index in np.unique(indices):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(index))
+            ok, frame = cap.read()
+            if not ok:
+                continue
+            height, width = frame.shape[:2]
+            detector.setInputSize((width, height))
+            _, faces = detector.detect(frame)
+            if faces is None or not len(faces):
+                continue
+            x, y, w, h = faces[np.argmax(faces[:, -1]), :4].astype(int)
+            crop = frame[max(0, y):min(height, max(0, y + h)), max(0, x):min(width, max(0, x + w))]
+            if crop.size:
+                resized = cv2.resize(crop, (FRAME_SIZE, FRAME_SIZE))
+                crops[index] = cv2.cvtColor(resized, cv2.COLOR_BGR2RGB)
+        if not crops:
+            raise ValueError("No face was detected. Upload a video with a visible face.")
+        return np.stack([crops[min(crops, key=lambda found: abs(found - index))] for index in indices])
+    finally:
+        cap.release()
+
+
 def extract_face_windows(video_path):
     cap = cv2.VideoCapture(video_path)
     try:
