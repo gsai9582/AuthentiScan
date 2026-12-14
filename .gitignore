@@ -82,3 +82,4 @@ desktop.ini
 *.mp4
 *.avi
 *.mov
+/ml-service/model/face_detection_yunet_2023mar.onnx

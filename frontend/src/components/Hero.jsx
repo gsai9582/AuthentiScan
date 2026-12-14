@@ -29,10 +29,6 @@ export default function Hero() {
         
         {/* Left content */}
         <div>
-          <span className="inline-block rounded-full border border-cyan-400/30 bg-cyan-400/5 px-4 py-1.5 text-xs font-medium text-cyan-300">
-            AI-Powered. Fast. Accurate. Reliable.
-          </span>
-
           <h1 className="mt-6 text-4xl font-extrabold leading-tight md:text-5xl">
             Detect Deepfake Videos
             <br />
@@ -43,11 +39,8 @@ export default function Hero() {
           </h1>
 
           <p className="mt-6 max-w-md text-slate-400">
-            Authentiscan uses advanced Deep Learning models to analyze videos
-            and determine whether the content is{" "}
-            <span className="font-semibold text-green-400">REAL</span> or{" "}
-            <span className="font-semibold text-red-400">FAKE</span> with high
-            accuracy.
+            Upload a video with one visible face to check for signs of manipulation.
+            If the sampled frames provide too little evidence or disagree, the result is inconclusive.
           </p>
 
           {/* Buttons */}

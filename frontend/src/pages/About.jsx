@@ -24,9 +24,9 @@ const techCards = [
 
 const architectureCards = [
   { label: "React Frontend", desc: "The interface you're using right now" },
-  { label: "API Gateway", desc: "Single entry point the frontend talks to" },
-  { label: "History Service", desc: "Stores and serves past predictions" },
-  { label: "ML Inference Service", desc: "Runs the model and returns a verdict" },
+  { label: "FastAPI service", desc: "Analyzes uploads and manages browser-scoped history" },
+  { label: "YuNet", desc: "Locates faces in sampled video frames" },
+  { label: "Database", desc: "Stores completed decisions" },
 ];
 
 const resultCards = [
@@ -44,8 +44,8 @@ const resultCards = [
   },
   {
     icon: Gauge,
-    label: "Confidence",
-    desc: "How strongly the model supports its prediction.",
+    label: "INCONCLUSIVE",
+    desc: "Too few usable frames or insufficient agreement across segments.",
     color: "amber",
   },
 ];
@@ -64,8 +64,8 @@ const differentiators = [
 ];
 
 const stats = [
-  { label: "Validation accuracy", value: "90.53%" },
-  { label: "Validation AUC", value: "0.9444" },
+  { label: "Historical validation accuracy", value: "90.53%" },
+  { label: "Historical validation AUC", value: "0.9444" },
   { label: "Model parameters", value: "2.98M" },
 ];
 
@@ -165,11 +165,10 @@ export default function About() {
           <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-2">
             <div>
               <p className="text-xs font-medium tracking-wide text-blue-400">PREDICTION</p>
-              <h3 className="mt-2 text-2xl font-bold">One clear verdict</h3>
+              <h3 className="mt-2 text-2xl font-bold">How segments contribute to a verdict</h3>
               <p className="mt-3 text-slate-400">
-                Both signals combine into a single REAL / FAKE prediction,
-                along with a confidence score showing how strongly the model
-                supports that call.
+                Each segment receives a model score. A REAL or FAKE verdict requires
+                agreement across all segments.
               </p>
             </div>
             <div className="flex h-32 items-center justify-center rounded-2xl border border-blue-400/20 bg-blue-400/5">

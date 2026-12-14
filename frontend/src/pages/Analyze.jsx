@@ -61,8 +61,13 @@ export default function Analyze() {
   const handleFile = useCallback(
     (selected) => {
       if (!selected) return;
-      if (!selected.type.startsWith("video/")) {
+      if (!/\.(mp4|mov|webm|avi|mkv|m4v)$/i.test(selected.name)) {
         setError("Please select a valid video file.");
+        setStatus("error");
+        return;
+      }
+      if (selected.size > 50 * 1024 * 1024) {
+        setError("Choose a video under 50 MB.");
         setStatus("error");
         return;
       }
@@ -90,7 +95,7 @@ export default function Analyze() {
   };
 
   const handleAnalyze = async () => {
-    if (!file) return;
+    if (!file || status === "analyzing") return;
     setStatus("analyzing");
     setError(null);
     const start = performance.now();
@@ -98,7 +103,7 @@ export default function Analyze() {
       const data = await predictVideo(file);
       setProcessingTime(((performance.now() - start) / 1000).toFixed(1));
       setResult(data);
-      setStatus("result");
+      setStatus(data.prediction === "INCONCLUSIVE" ? "inconclusive" : "result");
     } catch (err) {
       setError(err.message || "Unable to connect to the analysis service. Please try again.");
       setStatus("error");
@@ -126,7 +131,7 @@ export default function Analyze() {
         <p className="text-xs text-slate-500">Dashboard &gt; Analyze Video</p>
         <h1 className="mt-1 text-2xl font-bold">Analyze Video</h1>
         <p className="mt-1 text-sm text-slate-400">
-          Upload a video file to analyze and detect potential deepfake content.
+          Upload a video up to 50 MB with one clear face. This is a visual screening tool, not proof of authenticity.
         </p>
 
         <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
@@ -244,6 +249,17 @@ export default function Analyze() {
           </div>
         </div>
 
+        {status === "inconclusive" && result && (
+          <section role="status" className="mt-6 rounded-2xl border border-amber-800/60 bg-amber-950/20 p-5">
+            <p className="text-sm font-semibold text-amber-300">Inconclusive analysis</p>
+            <p className="mt-1 text-sm text-slate-300">{result.reason}</p>
+            <p className="mt-2 text-xs text-slate-400">This is not a REAL or FAKE verdict, and nothing was saved to your history.</p>
+            <button onClick={resetAll} className="mt-4 rounded-lg border border-slate-600 px-3 py-2 text-xs">
+              Choose another video
+            </button>
+          </section>
+        )}
+
         {status === "result" && result && (
           <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
             <div className="rounded-2xl border border-slate-800 bg-panel/60 p-5">
@@ -255,7 +271,7 @@ export default function Analyze() {
                 ) : (
                   <ShieldAlert className="h-10 w-10 text-red-400" />
                 )}
-                <p className="text-xs font-medium tracking-wide text-slate-500">VERDICT</p>
+                <p className="text-xs font-medium tracking-wide text-slate-500">MODEL ASSESSMENT</p>
                 <p
                   className={`text-3xl font-extrabold ${
                     result.prediction === "REAL" ? "text-green-400" : "text-red-400"
@@ -327,7 +343,7 @@ export default function Analyze() {
               </div>
               <p className={`mt-4 text-sm font-semibold ${confInfo.color}`}>{confInfo.label}</p>
               <p className="mt-1 text-xs text-slate-500">
-                The model reported {confidencePct.toFixed(1)}% confidence in its {result.prediction} prediction.
+                This is a model score, not a verified probability or proof that the video is authentic.
               </p>
             </div>
           </div>

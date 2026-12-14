@@ -58,12 +58,12 @@ export default function PredictionDetail() {
               </div>
 
               <div>
-                <p className="text-xs font-medium tracking-wide text-slate-500">CONFIDENCE</p>
+                <p className="text-xs font-medium tracking-wide text-slate-500">VERDICT SCORE</p>
                 <p className="mt-2 text-2xl font-bold">{(prediction.confidence * 100).toFixed(1)}%</p>
               </div>
 
               <div>
-                <p className="text-xs font-medium tracking-wide text-slate-500">FAKE PROBABILITY</p>
+                <p className="text-xs font-medium tracking-wide text-slate-500">FAKE MODEL SCORE</p>
                 <p className="mt-2 text-2xl font-bold">{(prediction.fake_probability * 100).toFixed(1)}%</p>
               </div>
 
@@ -74,7 +74,7 @@ export default function PredictionDetail() {
             </div>
 
             <div className="mt-8 border-t border-slate-800 pt-6">
-              <p className="text-xs font-medium tracking-wide text-slate-500">CONFIDENCE BREAKDOWN</p>
+              <p className="text-xs font-medium tracking-wide text-slate-500">VERDICT SCORE</p>
               <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-800">
                 <div
                   className={`h-2 ${prediction.prediction === "REAL" ? "bg-green-400" : "bg-red-400"}`}
