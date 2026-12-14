@@ -39,12 +39,16 @@ def main():
     os.environ["DATABASE_URL"] = "sqlite://"
     from main import FAKE_MIN_SCORE, REAL_MAX_SCORE, analyze_video_file
 
+    from fine_tune_video import metrics
+
     results = []
+    scored_rows = []
     for path, label in samples:
         try:
             verdict, scores = analyze_video_file(str(path))
         except ValueError as exc:
             verdict, scores = {"prediction": "INCONCLUSIVE", "reason": str(exc)}, []
+        scored_rows.append({"label": label, "scores": scores})
         results.append({
             "path": os.path.relpath(path, args.manifest.parent.resolve()),
             "label": label,
@@ -62,12 +66,20 @@ def main():
                  for pred in ("REAL", "FAKE", "INCONCLUSIVE")}
         for actual in ("REAL", "FAKE")
     }
+    ranking = metrics(scored_rows)
     real, fake = counts["REAL"], counts["FAKE"]
     decisive = sum(r["prediction"] != "INCONCLUSIVE" for r in results)
     print(json.dumps({
         "sample_count": len(results),
         "thresholds": {"real_max": REAL_MAX_SCORE, "fake_min": FAKE_MIN_SCORE},
         "counts": counts,
+        "scored_clips": ranking["scored"],
+        "quality_abstentions": ranking["quality_abstentions"],
+        "roc_auc_on_scored_clips": ranking["roc_auc_on_scored_clips"],
+        "inconclusive_pct_by_class": {
+            label: pct(row["INCONCLUSIVE"], sum(row.values()))
+            for label, row in counts.items()
+        },
         "real_incorrectly_flagged_pct": pct(real["FAKE"], sum(real.values())),
         "fake_detected_pct": pct(fake["FAKE"], sum(fake.values())),
         "decisive_coverage_pct": pct(decisive, len(results)),

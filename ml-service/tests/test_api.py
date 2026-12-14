@@ -91,3 +91,20 @@ def test_video_size_limit(service, monkeypatch):
     response = client.post("/predict/video", headers=auth("a"), files={"file": ("clip.mp4", b"12345")})
     assert response.status_code == 413
     assert client.get("/predictions", headers=auth("a")).json() == []
+
+
+def test_score_window_matches_kaggle_validation_input(service, monkeypatch):
+    import numpy as np
+    tf = pytest.importorskip("tensorflow")
+    main, _, _ = service
+    frames = np.arange(np.prod(main.INPUT_SHAPE), dtype=np.uint8).reshape(main.INPUT_SHAPE)
+    expected = tf.keras.applications.mobilenet_v2.preprocess_input(frames.astype("float32"))
+
+    def capture(batch, training):
+        assert training is False
+        np.testing.assert_array_equal(batch, expected[None, ...])
+        return tf.constant([[0.98]])
+
+    monkeypatch.setattr(main, "load_model", lambda: capture)
+    score = main.score_window(frames)
+    assert main.classify_scores([score, score])["prediction"] == "FAKE"

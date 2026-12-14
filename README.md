@@ -58,7 +58,7 @@ Prediction and history calls require the browser's bearer key. The frontend supp
 
 ## Model notes
 
-The existing project reports **90.53% validation accuracy**. This checkout contains trained weights but not the original evaluation split or training notebook, so treat that number as a historical validation result, not an accuracy claim for new videos. Before publishing a benchmark, document the split (keep sources or identities out of both train and test), threshold, confusion matrix, ROC-AUC, and results on a separate dataset. The UI's confidence is a model score, not a calibrated probability.
+The [Kaggle training audit](docs/training-audit.md) links **90.53% validation accuracy** to an estimated **24.5% false-positive rate on genuine validation sequences**. This checkout contains trained weights but not the original evaluation split or training notebook, so treat that number as a historical validation result, not an accuracy claim for new videos. Before publishing a benchmark, document the split (keep sources or identities out of both train and test), threshold, confusion matrix, ROC-AUC, and results on a separate dataset. The UI's confidence is a model score, not a calibrated probability.
 
 YuNet comes from the [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) and is distributed under its [MIT license](ml-service/model/YuNet-LICENSE.txt). SHA-256 for the pinned detector: `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4`.
 
@@ -77,7 +77,7 @@ The API tests use an isolated temporary database. The regression tests stub infe
 
 The same weights now score two or three chronological windows. A clip must have one visible face and enough usable frames in **every** window. The provisional policy returns REAL only if all fake scores are at most 0.20, and FAKE only if all are at least 0.95. Everything else returns INCONCLUSIVE and is not written to history. Raw scores are *not* probabilities that an uploader can rely on. The `.npy` endpoint applies the same score boundaries to its one supplied sequence but cannot evaluate face quality or agreement across time.
 
-This change does not retrain the detector. It trades some coverage for fewer unsupported claims. Before choosing production cutoffs, confirm class encoding (whether higher raw scores really represent FAKE), verify the training crop and normalization, and use a labeled calibration split. Then report performance on a separate, untouched test split: unedited phone clips, compressed/reposted clips, and known face-manipulated clips from different people and sources. Keep all versions of the same source clip in the same split.
+This change does not retrain the detector. It trades some coverage for fewer unsupported claims. Before choosing production cutoffs, verify the original face crops, channel order and frame sampling, and use a labeled calibration split. Then report performance on a separate, untouched test split: unedited phone clips, compressed/reposted clips, and known face-manipulated clips from different people and sources. Keep all versions of the same source clip in the same split.
 
 Use a CSV with columns `path,label`, with relative paths and labels REAL or FAKE:
 
